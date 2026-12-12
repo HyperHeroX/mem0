@@ -204,11 +204,13 @@ export default function SetupPage() {
     setIsLoading(true);
     try {
       const llm = buildProviderConfig({
+        kind: "llm",
         provider: llmProvider,
         model: llmModel,
         apiKey: llmApiKey,
       });
       const embedder = buildProviderConfig({
+        kind: "embedder",
         provider: embedderProvider,
         model: embedderModel,
         apiKey:

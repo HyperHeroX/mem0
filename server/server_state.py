@@ -61,11 +61,24 @@ def _save_overrides(overrides: Dict[str, Any]) -> None:
         logging.warning("Failed to persist config overrides to database", exc_info=True)
 
 
+def _is_provider_switch(current: Any, update: Dict[str, Any]) -> bool:
+    """A provider change must replace the section: keys specific to the old
+    provider (e.g. ``openai_base_url``) are rejected by the new config class."""
+    return (
+        isinstance(current, dict)
+        and "provider" in update
+        and current.get("provider") is not None
+        and update["provider"] != current.get("provider")
+    )
+
+
 def _merge_config(base: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
     merged = deepcopy(base)
 
     for key, value in updates.items():
-        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+        if isinstance(value, dict) and _is_provider_switch(merged.get(key), value):
+            merged[key] = deepcopy(value)
+        elif isinstance(value, dict) and isinstance(merged.get(key), dict):
             merged[key] = _merge_config(merged[key], value)
         else:
             merged[key] = value

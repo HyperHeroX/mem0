@@ -19,6 +19,8 @@ import { api } from "@/utils/api";
 import { MEMORY_ENDPOINTS } from "@/utils/api-endpoints";
 import {
   buildProviderConfig,
+  getBaseUrl,
+  getBaseUrlKey,
   getEffectiveConfig,
 } from "@/utils/self-hosted-config";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,8 +37,10 @@ export default function ConfigurationPage() {
   const [llmProvider, setLlmProvider] = useState("");
   const [llmModel, setLlmModel] = useState("");
   const [llmApiKey, setLlmApiKey] = useState("");
+  const [llmBaseUrl, setLlmBaseUrl] = useState("");
   const [embedderProvider, setEmbedderProvider] = useState("");
   const [embedderModel, setEmbedderModel] = useState("");
+  const [embedderBaseUrl, setEmbedderBaseUrl] = useState("");
 
   const { data: config, isLoading: isPrefilling } = useApiQuery(
     async () => {
@@ -60,26 +64,39 @@ export default function ConfigurationPage() {
     if (!config) return;
     setLlmProvider((current) => current || config.llm?.provider || "");
     setLlmModel((current) => current || config.llm?.config?.model || "");
+    setLlmBaseUrl((current) => current || getBaseUrl("llm", config.llm));
     setEmbedderProvider(
       (current) => current || config.embedder?.provider || "",
     );
     setEmbedderModel(
       (current) => current || config.embedder?.config?.model || "",
     );
+    setEmbedderBaseUrl(
+      (current) => current || getBaseUrl("embedder", config.embedder),
+    );
   }, [config]);
+
+  const llmSupportsBaseUrl = Boolean(getBaseUrlKey("llm", llmProvider));
+  const embedderSupportsBaseUrl = Boolean(
+    getBaseUrlKey("embedder", embedderProvider),
+  );
 
   const handleSave = async () => {
     setIsSaving(true);
 
     try {
       const llm = buildProviderConfig({
+        kind: "llm",
         provider: llmProvider,
         model: llmModel,
         apiKey: llmApiKey,
+        baseUrl: llmBaseUrl,
       });
       const embedder = buildProviderConfig({
+        kind: "embedder",
         provider: embedderProvider,
         model: embedderModel,
+        baseUrl: embedderBaseUrl,
       });
 
       const newConfig: Record<string, unknown> = {
@@ -131,6 +148,7 @@ export default function ConfigurationPage() {
                 onValueChange={(value) => {
                   setLlmProvider(value);
                   setLlmApiKey("");
+                  setLlmBaseUrl("");
                 }}
                 disabled={!isAdmin || !providers}
               >
@@ -166,6 +184,21 @@ export default function ConfigurationPage() {
               disabled={!isAdmin}
             />
           </div>
+          {llmSupportsBaseUrl && (
+            <div className="space-y-1">
+              <Label className="text-xs">Base URL (optional)</Label>
+              <Input
+                placeholder="http://ollama:11434/v1"
+                value={llmBaseUrl}
+                onChange={(e) => setLlmBaseUrl(e.target.value)}
+                disabled={!isAdmin}
+              />
+              <p className="text-xs text-onSurface-default-tertiary">
+                Point at any API-compatible endpoint (Ollama, vLLM, LiteLLM, LM
+                Studio). Leave empty for the provider&apos;s default.
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -179,7 +212,10 @@ export default function ConfigurationPage() {
               <Label className="text-xs">Provider</Label>
               <Select
                 value={embedderProvider}
-                onValueChange={setEmbedderProvider}
+                onValueChange={(value) => {
+                  setEmbedderProvider(value);
+                  setEmbedderBaseUrl("");
+                }}
                 disabled={!isAdmin || !providers}
               >
                 <SelectTrigger>
@@ -204,6 +240,17 @@ export default function ConfigurationPage() {
               />
             </div>
           </div>
+          {embedderSupportsBaseUrl && (
+            <div className="space-y-1">
+              <Label className="text-xs">Base URL (optional)</Label>
+              <Input
+                placeholder="http://ollama:11434/v1"
+                value={embedderBaseUrl}
+                onChange={(e) => setEmbedderBaseUrl(e.target.value)}
+                disabled={!isAdmin}
+              />
+            </div>
+          )}
         </CardContent>
       </Card>
 
